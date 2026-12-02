@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>To-do list</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 32rem; margin: 3rem auto; padding: 0 1rem; color: #1f2328; }
+    form { display: flex; gap: 0.5rem; }
+    input[type=text] { flex: 1; padding: 0.5rem 0.75rem; font: inherit; border: 1px solid #d0d7de; border-radius: 6px; }
+    button { font: inherit; padding: 0.5rem 0.75rem; border: 1px solid #d0d7de; border-radius: 6px; background: #f6f8fa; cursor: pointer; }
+    ul { list-style: none; padding: 0; }
+    li { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0; border-bottom: 1px solid #eaeef2; }
+    li span { flex: 1; }
+    li.done span { text-decoration: line-through; color: #8c959f; }
+    li button { padding: 0.125rem 0.5rem; }
+    footer { color: #656d76; }
+  </style>
+</head>
+<body>
+  <h1>To-do list</h1>
+  <form id="add">
+    <input type="text" id="title" placeholder="What needs doing?" autocomplete="off">
+    <button>Add</button>
+  </form>
+  <ul id="list"></ul>
+  <footer id="count"></footer>
+
+  <script type="module">
+    const list = document.querySelector('#list');
+    const title = document.querySelector('#title');
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, { headers: { 'content-type': 'application/json' }, ...options });
+      return response.status === 204 ? null : response.json();
+    }
+
+    async function render() {
+      const todos = await api('/api/todos');
+      list.replaceChildren(...todos.map(todo => {
+        const item = document.createElement('li');
+        item.className = todo.done ? 'done' : '';
+        const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: todo.done });
+        box.addEventListener('change', () => api(`/api/todos/${todo.id}`, { method: 'PATCH' }).then(render));
+        const text = Object.assign(document.createElement('span'), { textContent: todo.title });
+        const remove = Object.assign(document.createElement('button'), { textContent: 'Delete' });
+        remove.addEventListener('click', () => api(`/api/todos/${todo.id}`, { method: 'DELETE' }).then(render));
+        item.append(box, text, remove);
+        return item;
+      }));
+      const left = todos.filter(todo => !todo.done).length;
+      document.querySelector('#count').textContent = `${left} items left`;
+    }
+
+    document.querySelector('#add').addEventListener('submit', async event => {
+      event.preventDefault();
+      await api('/api/todos', { method: 'POST', body: JSON.stringify({ title: title.value }) });
+      title.value = '';
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
